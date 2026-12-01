@@ -4,9 +4,59 @@ Este projeto estuda o problema da **p-partição P₃-convexa em grafos produto*
 
 ## Maturidade do projeto
 
-O projeto está na fase de consolidação dos scripts que constroem e desenham os grafos. A implementação em NetworkX contempla os produtos **cartesiano, direto, forte, corona e lexicográfico**, além do **prisma complementar**. Os desenhos em Matplotlib usam uma grade para os produtos cartesiano, direto, forte e lexicográfico, cópias em torno do grafo-base para o corona e duas colunas com emparelhamento para o prisma complementar. A implementação de algoritmos para decidir a p-partição P₃-convexa é uma etapa futura.
+O projeto implementa a construção e o desenho dos produtos **cartesiano, direto, forte, corona e lexicográfico**, além do **prisma complementar**. Os desenhos em Matplotlib usam uma grade para os produtos cartesiano, direto, forte e lexicográfico, cópias em torno do grafo-base para o corona e duas colunas com emparelhamento para o prisma complementar. Os validadores de convexidade P₃ verificam conjuntos e partições fornecidas, com exemplos testados para os seis produtos.
+
+O laboratório executa a [busca exata de uma p-partição P₃-convexa](acervo/busca_particao_p3.md). Os desenhos destacam uma partição dada ou encontrada, com uma cor por parte.
 
 O [acervo de funções](acervo/funcoes.md) descreve as operações disponíveis e como chamá-las.
+
+## Laboratório interativo
+
+Abra o terminal na pasta do projeto e use o comando do seu sistema. O lançador cria ou reutiliza a `.venv`, instala os requisitos e prepara `sandbox/` para as imagens exportadas. Você precisa de Python 3.11 ou superior com `venv` e `pip`. Para abrir janelas de plot, use uma sessão gráfica com um backend do Matplotlib, como TkAgg com Tk instalado.
+
+**Windows (PowerShell)**
+
+```powershell
+.\laboratorio.cmd
+```
+
+**Linux**
+
+```bash
+sh ./laboratorio.sh
+```
+
+O laboratório começa na escolha de `G`. Em seguida, selecione `H`, a construção e a operação. O prisma usa `G` e seu complemento. No teste de conjunto, digite os IDs mostrados no terminal separados por espaços. No teste de partição, use `|` para separar as partes, como `1 2 | 3 4`. Ao final, escolha resposta, resposta com plot ou resposta com plot e PNG. Cada PNG é salvo em sua própria subpasta de `sandbox/`. Partições válidas são coloridas por parte.
+
+### Catálogo de grafos
+
+O [catalogo_grafos.json](catalogo_grafos.json) fornece as opções dos dois fatores, incluindo os caminhos `P3`, `P4`, `P5` e `P6`. Adicione uma entrada no objeto principal e reinicie o laboratório para que ela apareça em ambos os menus. Para aumentar uma família existente, use uma entrada como `"P7": {"familia": "caminho", "ordem": 7}`.
+
+Para um grafo personalizado, adicione uma entrada como esta dentro das chaves externas do catálogo:
+
+```json
+"triangulo_com_isolado": {
+  "familia": "personalizado",
+  "vertices": ["a", "b", "c", "d"],
+  "arestas": [["a", "b"], ["b", "c"], ["c", "a"]]
+}
+```
+
+Use rótulos de texto ou inteiros, todos únicos. Declare os vértices isolados também. As arestas devem ligar vértices declarados, sem laços nem repetições. O laboratório usa o grafo personalizado como qualquer outro fator, preservando os rótulos na construção do produto. Se a entrada for inválida, o terminal informa qual grafo precisa ser corrigido.
+
+### Experimentos sugeridos
+
+| Experimento sugerido | `p` | Resultado esperado |
+| --- | ---: | --- |
+| Cartesiano de `C4` e `C3` | 2 | Existe partição |
+| Direto de `C3` e `K2` | 2 | Existe partição |
+| Forte de `C6` e `K2` | 6 | Existe partição |
+| Lexicográfico de `C6` e `C3` | 9 | Existe partição |
+| Corona de `C4` e `C3` | 2 | Existe partição |
+| Prisma complementar de `C5` | 2 | Existe partição |
+| Forte de `K2` e `K2` | 2 | Não existe partição |
+
+Para experimentar a validação manual, escolha `P3` e `K2` com o produto cartesiano. Nesse caso, `1 3 5 | 2 4 6` é uma partição P₃-convexa e `1 5` é um conjunto que não é P₃-convexo. A busca exata pode demorar para entradas maiores. `Ctrl+C` encerra o laboratório.
 
 ## Ambiente virtual
 
@@ -42,6 +92,7 @@ Execute os comandos abaixo na raiz do projeto. Eles são os mesmos no Windows e 
 ```text
 python -m pip install -r requirements.txt
 python gerar_produtos.py
+python -m unittest teste.teste_convexidade_p3
 python -m teste.gerar_desenhos
 ```
 
@@ -53,5 +104,13 @@ Para exibir os desenhos e gravar os seis PNGs em `desenhos/`, use `--salvar`. Pa
 python -m teste.gerar_desenhos --salvar
 python -m teste.gerar_desenhos --salvar desenhos_teste --sem-exibir
 ```
+
+### Teste visual de partições P₃-convexas
+
+```text
+python -m teste.visualizar_particoes_p3
+```
+
+O comando valida seis partições conhecidas e abre uma figura por produto. O título mostra `p`, e os círculos coloridos da legenda identificam as partes. Os exemplos do cartesiano, direto, corona e prisma complementar usam `p = 2`. O forte usa `p = 6` e o lexicográfico usa `p = 9`.
 
 Quando terminar, execute `deactivate` para sair do ambiente virtual.

@@ -12,7 +12,7 @@ if not exist ".venv\Scripts\python.exe" (
 )
 if not exist "sandbox\" mkdir sandbox || goto :erro
 ".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r requirements.txt || goto :erro
-".venv\Scripts\python.exe" -m laboratorio
+".venv\Scripts\python.exe" -m laboratorio %*
 set "RESULTADO=%ERRORLEVEL%"
 popd
 exit /b %RESULTADO%

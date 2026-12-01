@@ -8,7 +8,6 @@ import networkx as nx
 import numpy as np
 from matplotlib import pyplot as plt
 from matplotlib.axes import Axes
-from matplotlib.colors import to_rgb
 from matplotlib.lines import Line2D
 from matplotlib.patches import Circle, PathPatch
 from matplotlib.path import Path
@@ -59,11 +58,11 @@ def plotar_produto_em_grade(g, h, tipo, *, ax=None, titulo=None, rotulos=True, p
         raise ValueError(f"Escolha um tipo entre {', '.join(_PRODUTOS_EM_GRADE)}.")
     nome, construir = _PRODUTOS_EM_GRADE[tipo]
     grafo = construir(g, h)
-    cores, legenda_partes = _cores_particao(grafo, partes)
+    numeros = _rotulos_particao(grafo, partes)
     linhas = {u: i for i, u in enumerate(g)}
     colunas = {v: j for j, v in enumerate(h)}
     posicoes = {(u, v): (colunas[v], -linhas[u]) for u, v in product(g, h)}
-    ax = _preparar_eixo(ax, titulo, f"Produto {nome.lower()}", grafo)
+    ax = _preparar_eixo(ax, titulo, f"Produto {nome.lower()}", grafo, numerado=rotulos and bool(numeros))
 
     classes = set()
     for u, v in grafo.edges:
@@ -79,19 +78,20 @@ def plotar_produto_em_grade(g, h, tipo, *, ax=None, titulo=None, rotulos=True, p
         classes.add(cor)
         _aresta(ax, posicoes, u, v, cor, curva)
 
-    _vertices(ax, posicoes, {no: f"{no[0]},{no[1]}" for no in grafo} if rotulos else {}, cores)
+    rotulos_visiveis = (numeros or {no: f"{no[0]},{no[1]}" for no in grafo}) if rotulos else {}
+    _vertices(ax, posicoes, rotulos_visiveis, numerado=bool(numeros))
     legenda = [(cor, nome) for cor, nome in [
         (_VERDE, "Mesma linha"), (_AZUL, "Mesma coluna"), (_ROXO, "Duas coordenadas")
     ] if cor in classes]
-    return _finalizar(ax, legenda, legenda_partes)
+    return _finalizar(ax, legenda)
 
 
 def plotar_prisma_complementar(g, *, ax=None, titulo=None, rotulos=True, partes=None):
     """Desenha G e seu complemento em colunas, com o emparelhamento horizontal."""
     prisma = prisma_complementar(g)
-    cores, legenda_partes = _cores_particao(prisma, partes)
+    numeros = _rotulos_particao(prisma, partes)
     posicoes = {(camada, v): (2.25 * camada, -i) for i, v in enumerate(g) for camada in (0, 1)}
-    ax = _preparar_eixo(ax, titulo, "Prisma complementar", prisma)
+    ax = _preparar_eixo(ax, titulo, "Prisma complementar", prisma, numerado=rotulos and bool(numeros))
     for u, v in prisma.edges:
         if u[0] != v[0]:
             _aresta(ax, posicoes, u, v, _CINZA, tracejada=True)
@@ -103,16 +103,17 @@ def plotar_prisma_complementar(g, *, ax=None, titulo=None, rotulos=True, partes=
     if g:
         for x, texto, cor in [(0, "$G$", _AZUL), (2.25, r"$\overline{G}$", _VERDE)]:
             ax.text(x, 0.38, texto, ha="center", color=cor, fontsize=13, fontweight="bold")
-    _vertices(ax, posicoes, {no: str(no[1]) for no in prisma} if rotulos else {},
-              cores or {no: (_AZUL, _VERDE)[no[0]] for no in prisma})
+    rotulos_visiveis = (numeros or {no: str(no[1]) for no in prisma}) if rotulos else {}
+    cores = None if numeros else {no: (_AZUL, _VERDE)[no[0]] for no in prisma}
+    _vertices(ax, posicoes, rotulos_visiveis, cores, numerado=bool(numeros))
     legenda = [(_AZUL, "$G$"), (_VERDE, r"$\overline{G}$"), (_CINZA, "Emparelhamento")]
-    return _finalizar(ax, legenda, legenda_partes)
+    return _finalizar(ax, legenda)
 
 
 def plotar_produto_corona(g, h, *, ax=None, titulo=None, rotulos=True, partes=None):
     """Desenha duas entradas, com as cópias de H ao redor do grafo-base G."""
     corona = produto_corona(g, h)
-    cores, legenda_partes = _cores_particao(corona, partes)
+    numeros = _rotulos_particao(corona, partes)
     raio_no = 0.19
     raio_base = max(1.25, len(g) * max(2, len(h)) * 0.14)
     posicoes = {}
@@ -124,33 +125,24 @@ def plotar_produto_corona(g, h, *, ax=None, titulo=None, rotulos=True, partes=No
         for j, v in enumerate(h):
             deslocamento = _polar(raio_copia, angulo + 2 * pi * j / len(h))
             posicoes[1, u, v] = tuple(centro + deslocamento)
-    ax = _preparar_eixo(ax, titulo, "Produto corona", corona)
+    ax = _preparar_eixo(ax, titulo, "Produto corona", corona, numerado=rotulos and bool(numeros))
     for u, v in corona.edges:
         cor = (_AZUL, _VERDE)[u[0]] if u[0] == v[0] else _CINZA
         _aresta(ax, posicoes, u, v, cor, tracejada=cor == _CINZA, raio_no=raio_no)
-    _vertices(ax, posicoes, {no: str(no[-1]) for no in corona} if rotulos else {},
-              cores or {no: (_AZUL, _VERDE)[no[0]] for no in corona}, raio=raio_no)
+    rotulos_visiveis = (numeros or {no: str(no[-1]) for no in corona}) if rotulos else {}
+    cores = None if numeros else {no: (_AZUL, _VERDE)[no[0]] for no in corona}
+    _vertices(ax, posicoes, rotulos_visiveis, cores, raio=raio_no, numerado=bool(numeros))
     legenda = [(_AZUL, "Base G"), (_VERDE, "Cópias de H"), (_CINZA, "Ligações à base")]
-    return _finalizar(ax, legenda, legenda_partes)
+    return _finalizar(ax, legenda)
 
 
-def _cores_particao(grafo, partes):
+def _rotulos_particao(grafo, partes):
     if partes is None:
-        return {}, []
+        return {}
     partes = [set(parte) for parte in partes]
     if not eh_particao_p3_convexa(grafo, partes):
         raise ValueError("Informe uma partição P₃-convexa dos vértices do grafo produto.")
-    quantidade = len(partes)
-    if quantidade <= 10:
-        paleta = plt.get_cmap("tab10").colors
-    elif quantidade <= 20:
-        paleta = plt.get_cmap("tab20").colors
-    else:
-        paleta = plt.get_cmap("hsv").resampled(quantidade + 1)(np.arange(quantidade))
-    cores = {no: paleta[i] for i, parte in enumerate(partes) for no in parte}
-    legenda = [Line2D([], [], marker="o", linestyle="none", color=paleta[i],
-                      label=f"Parte {i + 1}") for i in range(quantidade)]
-    return cores, legenda
+    return {no: str(i) for i, parte in enumerate(partes, 1) for no in parte}
 
 
 def _polar(raio, angulo):
@@ -189,38 +181,39 @@ def _caminho_com_desvio(posicoes, u, v, curva, raio_no):
     raise ValueError(f"Não foi possível desviar a aresta {u!r}–{v!r} dos outros vértices.")
 
 
-def _vertices(ax, posicoes, rotulos, cores=None, *, raio=_RAIO):
+def _vertices(ax, posicoes, rotulos, cores=None, *, raio=_RAIO, numerado=False):
     cores = cores or {}
     for no, (x, y) in posicoes.items():
         cor = cores.get(no, _TEXTO)
         ax.add_patch(Circle((x, y), raio, facecolor=cor,
                             edgecolor="black", lw=1.1, zorder=2))
         if no in rotulos:
-            r, g, b = to_rgb(cor)
-            cor_rotulo = _TEXTO if 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.57 else "white"
-            ax.text(x, y, rotulos[no], color=cor_rotulo, fontsize=7,
+            rotulo = rotulos[no]
+            tamanho = min(7, 12 / len(rotulo)) if numerado else 7
+            ax.text(x, y, rotulo, color="white", fontsize=tamanho,
                     ha="center", va="center", zorder=3)
 
 
-def _preparar_eixo(ax, titulo, padrao, grafo):
+def _preparar_eixo(ax, titulo, padrao, grafo, *, numerado=False):
     if ax is None:
         _, ax = plt.subplots(figsize=(7.4, 6.2), layout="constrained")
     ax.figure.set_facecolor(_FUNDO)
     ax.set_title(titulo if titulo is not None else padrao, loc="left", pad=25,
                  fontsize=18, fontweight="bold", color=_TEXTO)
-    ax.text(0, 1.01, f"{len(grafo)} vértices · {grafo.number_of_edges()} arestas",
-            transform=ax.transAxes, fontsize=9, color=_CINZA)
+    resumo = f"{len(grafo)} vértices · {grafo.number_of_edges()} arestas"
+    if numerado:
+        resumo += " · Números indicam as partes"
+    ax.text(0, 1.01, resumo, transform=ax.transAxes, fontsize=9, color=_CINZA)
     return ax
 
 
-def _finalizar(ax, legenda, legenda_partes):
+def _finalizar(ax, legenda):
     ax.autoscale_view()
     ax.margins(0.22)
     ax.set_aspect("equal", adjustable="box")
     ax.set_axis_off()
     itens = [Line2D([0], [0], color=cor, label=nome, lw=2,
                    linestyle="--" if cor == _CINZA else "-") for cor, nome in legenda]
-    itens.extend(legenda_partes)
     if itens:
         ax.legend(handles=itens,
                   loc="upper center", bbox_to_anchor=(0.5, -0.01), ncol=min(5, len(itens)),

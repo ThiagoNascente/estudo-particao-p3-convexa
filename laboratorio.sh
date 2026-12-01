@@ -7,4 +7,4 @@ if [ ! -x .venv/bin/python ]; then
 fi
 mkdir -p sandbox
 .venv/bin/python -m pip install --disable-pip-version-check -r requirements.txt
-exec .venv/bin/python -m laboratorio
+exec .venv/bin/python -m laboratorio "$@"

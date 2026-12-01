@@ -1,7 +1,9 @@
 """Menu do laboratório de convexidade P₃ em grafos produto."""
 
 import json
+from argparse import ArgumentParser
 from functools import partial
+from math import isfinite
 from pathlib import Path
 from uuid import uuid4
 
@@ -19,7 +21,11 @@ from produtos_grafos import (
 
 
 RAIZ = Path(__file__).resolve().parent
-FAMILIAS = {"ciclo": nx.cycle_graph, "completo": nx.complete_graph, "caminho": nx.path_graph}
+FAMILIAS = {
+    "ciclo": ("C", 3, nx.cycle_graph),
+    "caminho": ("P", 1, nx.path_graph),
+    "completo": ("K", 1, nx.complete_graph),
+}
 PRODUTOS = {
     "Cartesiano": produto_cartesiano,
     "Direto": produto_direto,
@@ -50,8 +56,8 @@ def _escolher(titulo, opcoes):
 
 def _ler_catalogo(arquivo):
     dados = json.loads(arquivo.read_text(encoding="utf-8-sig"))
-    if not isinstance(dados, dict) or not dados:
-        raise ValueError("O catálogo deve conter pelo menos um grafo nomeado.")
+    if not isinstance(dados, dict):
+        raise ValueError("O catálogo deve ser um objeto JSON com grafos personalizados nomeados.")
     catalogo = {}
     for nome, definicao in dados.items():
         try:
@@ -65,15 +71,35 @@ def _criar_fator(dados):
     if not isinstance(dados, dict):
         raise ValueError("A definição deve ser um objeto JSON.")
     familia = dados.get("familia")
-    if familia == "personalizado":
-        return _grafo_personalizado(dados.get("vertices"), dados.get("arestas"))
-    if not isinstance(familia, str) or familia not in FAMILIAS:
-        raise ValueError("Use a família ciclo, completo, caminho ou personalizado.")
-    ordem = dados.get("ordem")
-    minimo = 3 if familia == "ciclo" else 1
-    if type(ordem) is not int or ordem < minimo:
-        raise ValueError(f"A ordem deve ser um inteiro maior ou igual a {minimo}.")
-    return FAMILIAS[familia](ordem)
+    if familia != "personalizado":
+        raise ValueError("Use a família personalizado no catálogo. As outras famílias são escolhidas no menu.")
+    return _grafo_personalizado(dados.get("vertices"), dados.get("arestas"))
+
+
+def _escolher_fator(titulo, letra, catalogo):
+    familias = (*FAMILIAS, "personalizado")
+    opcoes = tuple(familia.capitalize() for familia in familias)
+    while True:
+        familia = familias[_escolher(titulo, opcoes)]
+        if familia != "personalizado":
+            break
+        if catalogo:
+            nomes = tuple(catalogo)
+            nome = nomes[_escolher(f"Grafo personalizado para {letra}", nomes)]
+            return nome, catalogo[nome]
+        print("Nenhum grafo personalizado em catalogo_grafos.json. Adicione uma entrada e reinicie o laboratório.")
+
+    prefixo, minimo, construir = FAMILIAS[familia]
+    while True:
+        try:
+            ordem = int(input(f"Ordem de {letra} (número de vértices, mínimo {minimo}): "))
+        except ValueError:
+            ordem = None
+        if ordem == 0:
+            raise EOFError
+        if ordem is not None and ordem >= minimo:
+            return f"{prefixo}{ordem}", construir(ordem)
+        print(f"Digite um inteiro maior ou igual a {minimo}, ou 0 para encerrar.")
 
 
 def _grafo_personalizado(vertices, arestas):
@@ -157,8 +183,9 @@ def _desenhar(tipo, g, h, titulo, partes, salvar):
         plt.close(eixo.figure)
 
 
-def _executar(catalogo, nome_g, nome_h, tipo, operacao):
-    g, h = catalogo[nome_g], catalogo[nome_h]
+def _executar(fator_g, fator_h, tipo, operacao, limite_busca):
+    nome_g, g = fator_g
+    nome_h, h = fator_h
     construir = PRODUTOS[tipo]
     prisma = construir is prisma_complementar
     grafo = construir(g) if prisma else construir(g, h)
@@ -181,13 +208,20 @@ def _executar(catalogo, nome_g, nome_h, tipo, operacao):
         valido = eh_p3_convexo(grafo, dados)
         print("O conjunto é P₃-convexo." if valido else "O conjunto não é P₃-convexo.")
     elif operacao == 2:
-        partes = encontrar_particao_p3_convexa(grafo, p)
-        if partes is None:
-            print(f"Não existe uma {p}-partição P₃-convexa.")
+        prazo = f" (limite de {limite_busca:g} s)" if limite_busca else ""
+        print(f"Procurando uma {p}-partição P₃-convexa{prazo}…", flush=True)
+        try:
+            partes = encontrar_particao_p3_convexa(grafo, p, limite_segundos=limite_busca or None)
+        except TimeoutError:
+            print("Busca inconclusiva. O limite de tempo foi atingido.")
         else:
-            print(f"Encontrada uma {p}-partição P₃-convexa.")
-            for i, parte in enumerate(partes, 1):
-                print(f"  Parte {i}: " + ", ".join(str(v) for v in grafo if v in parte))
+            if partes is None:
+                print(f"Não existe uma {p}-partição P₃-convexa.")
+            else:
+                print(f"Encontrada uma {p}-partição P₃-convexa.")
+                ordem = {v: i for i, v in enumerate(grafo)}
+                for i, parte in enumerate(partes, 1):
+                    print(f"  Parte {i}: " + ", ".join(map(str, sorted(parte, key=ordem.__getitem__))))
     else:
         print("Vértices:", list(grafo))
         print("Arestas:", list(grafo.edges))
@@ -198,21 +232,26 @@ def _executar(catalogo, nome_g, nome_h, tipo, operacao):
             print(f"Não foi possível concluir o desenho: {erro}")
 
 
-def main():
+def main(argv=None):
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--limite-busca", type=float, default=10, metavar="SEGUNDOS",
+                        help="Prazo de cada busca (padrão: 10 s). Use 0 para buscar sem prazo.")
+    limite_busca = parser.parse_args(argv).limite_busca
+    if not isfinite(limite_busca) or limite_busca < 0:
+        parser.error("--limite-busca deve ser um número finito não negativo")
     try:
         catalogo = _ler_catalogo(RAIZ / "catalogo_grafos.json")
     except (OSError, ValueError) as erro:
         raise SystemExit(f"Erro em catalogo_grafos.json: {erro}") from erro
-    fatores = tuple(catalogo)
     produtos = tuple(PRODUTOS)
     print("Laboratório de convexidade P₃")
     try:
         while True:
-            g = fatores[_escolher("1. Definir G", fatores)]
-            h = fatores[_escolher("2. Definir H (o prisma usa G e seu complemento)", fatores)]
+            g = _escolher_fator("1. Definir G", "G", catalogo)
+            h = _escolher_fator("2. Definir H (o prisma usa G e seu complemento)", "H", catalogo)
             tipo = produtos[_escolher("3. Definir o produto", produtos)]
             operacao = _escolher("Operação", OPERACOES)
-            _executar(catalogo, g, h, tipo, operacao)
+            _executar(g, h, tipo, operacao, limite_busca)
     except (EOFError, KeyboardInterrupt):
         print("\nLaboratório encerrado.")
 

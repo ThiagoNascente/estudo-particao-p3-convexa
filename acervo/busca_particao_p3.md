@@ -18,4 +18,4 @@ Sem as podas, há `S(n, p)` partições completas em `p` blocos, onde `S` é o n
 
 ## Implementação
 
-`encontrar_particao_p3_convexa` executa o retrocesso e devolve uma partição quando há solução. No laboratório, a partição encontrada é passada ao parâmetro `partes` dos plotadores para a coloração por bloco.
+`encontrar_particao_p3_convexa` tenta primeiro uma coloração gulosa em que vértices da mesma cor estão a distância pelo menos três. Cada classe é P₃-convexa, pois dois vizinhos do mesmo vértice estão a distância no máximo dois. É possível dividir essas classes até chegar a `p` partes, já que seus subconjuntos preservam a distância. Se a coloração gulosa não produzir uma solução, o retrocesso exato usa uma pilha explícita. O parâmetro opcional `limite_segundos` distingue uma busca interrompida (`TimeoutError`) de uma busca que provou a inexistência (`None`). No laboratório, a partição encontrada é passada ao plotador, que rotula cada vértice com o número de sua parte.

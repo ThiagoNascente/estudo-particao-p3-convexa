@@ -1,13 +1,1 @@
-{
-  "C3": {"familia": "ciclo", "ordem": 3},
-  "C4": {"familia": "ciclo", "ordem": 4},
-  "C5": {"familia": "ciclo", "ordem": 5},
-  "C6": {"familia": "ciclo", "ordem": 6},
-  "K2": {"familia": "completo", "ordem": 2},
-  "K3": {"familia": "completo", "ordem": 3},
-  "K4": {"familia": "completo", "ordem": 4},
-  "P3": {"familia": "caminho", "ordem": 3},
-  "P4": {"familia": "caminho", "ordem": 4},
-  "P5": {"familia": "caminho", "ordem": 5},
-  "P6": {"familia": "caminho", "ordem": 6}
-}
+{}

@@ -9,7 +9,7 @@ from plotar_produtos import plotar_prisma_complementar, plotar_produto_corona, p
 
 
 def desenhar_exemplos():
-    """Retorna os seis eixos com suas partições validadas e coloridas."""
+    """Retorna os seis eixos com suas partições validadas e numeradas."""
     c3, c4, c5, c6 = (nx.cycle_graph(n) for n in (3, 4, 5, 6))
     k2 = nx.path_graph(2)
     faixas_c4 = ((0, 1), (2, 3))

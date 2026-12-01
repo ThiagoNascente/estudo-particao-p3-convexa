@@ -67,6 +67,22 @@ class TesteConvexidadeP3(unittest.TestCase):
 
 
 class TesteBuscaP3(unittest.TestCase):
+    def test_forte_p10_com_16_partes(self):
+        grafo = produto_forte(nx.path_graph(10), nx.path_graph(10))
+        partes = encontrar_particao_p3_convexa(grafo, 16, limite_segundos=5)
+        self.assertIsNotNone(partes)
+        self.assertTrue(eh_particao_p3_convexa(grafo, partes, p=16))
+
+    def test_busca_acima_do_limite_de_recursao(self):
+        grafo = produto_cartesiano(nx.path_graph(33), nx.path_graph(33))
+        partes = encontrar_particao_p3_convexa(grafo, 2)
+        self.assertIsNotNone(partes)
+        self.assertTrue(eh_particao_p3_convexa(grafo, partes, p=2))
+
+    def test_limite_de_tempo(self):
+        with self.assertRaises(TimeoutError):
+            encontrar_particao_p3_convexa(nx.path_graph(4), 2, limite_segundos=0)
+
     def test_contra_enumeracao_direta(self):
         from itertools import product
 
